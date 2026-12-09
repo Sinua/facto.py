@@ -1,56 +1,41 @@
 class SegmentTree:
-    arr = []
-    tree = []
+    """Tracks which of n slots are still available.
 
-    def __init__(self, arr):
-        arr.sort()
-        self.arr = arr
-        self.tree = [None] * (4 * len(arr))
-        self.build(1, 0, len(arr) - 1)
+    Each leaf holds 1 while its slot is available and 0 once taken, and each
+    internal node holds the count of available slots below it. That makes
+    "take the k-th available slot" a single O(log n) walk down the tree.
+    """
 
-    def build(self, node, start, end):
+    def __init__(self, size):
+        self.size = size
+        self.tree = [0] * (4 * max(size, 1))
+        if size:
+            self._build(1, 0, size - 1)
+
+    def _build(self, node, start, end):
         if start == end:
             self.tree[node] = 1
             return
         mid = (start + end) // 2
-        self.build(2 * node, start, mid)
-        self.build(2 * node + 1, mid + 1, end)
+        self._build(2 * node, start, mid)
+        self._build(2 * node + 1, mid + 1, end)
         self.tree[node] = self.tree[2 * node] + self.tree[2 * node + 1]
 
-    def query(self, node, start, end, left, right):
-        if start > right or end < left:
-            return 0
-        if left <= start and end <= right:
-            return self.tree[node]
-        mid = (start + end) // 2
-        left_sum = self.query(2 * node, start, mid, left, right)
-        right_sum = self.query(2 * node + 1, mid + 1, end, left, right)
-        return left_sum + right_sum
+    def remaining(self):
+        return self.tree[1] if self.size else 0
 
-    def find_prefix_with_sum(self, target_sum):
-        return self._find_prefix_with_sum(1, 0, len(self.arr) - 1, target_sum)
+    def take(self, k):
+        """Remove the k-th available slot (0-based) and return its index."""
+        if not 0 <= k < self.remaining():
+            raise IndexError(f"only {self.remaining()} slots left, asked for #{k}")
+        return self._take(1, 0, self.size - 1, k)
 
-    def _find_prefix_with_sum(self, node, start, end, target_sum):
+    def _take(self, node, start, end, k):
+        self.tree[node] -= 1
         if start == end:
-            if self.tree[node] == target_sum:
-                self.update(1, 0, len(self.arr) - 1, start, 0)
-                return start
-            else:
-                return None
+            return start
         mid = (start + end) // 2
-        left_sum = self.tree[2 * node]
-        if left_sum >= target_sum:
-            return self._find_prefix_with_sum(2 * node, start, mid, target_sum)
-        else:
-            return self._find_prefix_with_sum(2 * node + 1, mid + 1, end, target_sum - left_sum)
-
-    def update(self, node, start, end, index, value):
-        if start == end:
-            self.tree[node] = 0
-            return
-        mid = (start + end) // 2
-        if index <= mid:
-            self.update(2 * node, start, mid, index, value)
-        else:
-            self.update(2 * node + 1, mid + 1, end, index, value)
-        self.tree[node] = self.tree[2 * node] + self.tree[2 * node + 1]
+        left = self.tree[2 * node]
+        if k < left:
+            return self._take(2 * node, start, mid, k)
+        return self._take(2 * node + 1, mid + 1, end, k - left)
